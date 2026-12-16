@@ -10,10 +10,13 @@ logo:
   src: "/assets/logo.svg"
   link: "/"
 
+theme:
+  color: "#0B4A6F"
+
 github: "https://github.com/leapkit"
 external_links:
-  text: "Documentation"
-  link: "/"
+  - text: "Documentation"
+    link: "/"
 
 # QuickLinks go on top of the left navigation bar and
 

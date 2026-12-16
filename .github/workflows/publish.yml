@@ -27,12 +27,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Setup Doco
         run: >
-          wget https://github.com/paganotoni/doco/releases/latest/download/doco_Linux_x86_64.tar.gz &&
+          wget https://github.com/paganotoni/doco/releases/download/v1.2.0/doco_Linux_x86_64.tar.gz &&
           tar -xvf doco_Linux_x86_64.tar.gz
       - run: ./doco --folder="." build
       - name: Upload artifact
