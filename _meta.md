@@ -2,6 +2,7 @@
 name: Leapkit
 description: "LeapKit a collection of tools to help you build your next application with Go"
 keywords: "golang,tooling,kit,leapkit,leap,go"
+ogimage: "https://leapkit.dev/assets/og.png"
 
 # Index defines where the pages in the root will be positioned.
 index: -1
