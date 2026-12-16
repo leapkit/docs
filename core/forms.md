@@ -1,138 +1,159 @@
 ---
-title: Forms
+title: Forms & Validation
 index: 3
 ---
-Leapkit ships with a form package that provides a flexible and reusable way to decode and validate form data by defining a set of validation rules that can be applied to form fields.
 
-## Decoding form
+LeapKit's `form` and `form/validate` packages decode HTTP forms (both `application/x-www-form-urlencoded` and `multipart/form-data`) directly into Go structs and validate submitted fields and files cleanly.
 
-This package provides the `form.Decode` function that decodes a request form into a struct. It receives the `req` variable (*http.Request) and a pointer to the struct that will be populated with the form data. Returns an error if the form data is invalid.
+## Decoding Forms
 
-``` go
-
-type User struct {
-	Email    string `form:"email"`
-	Password string `form:"password"`
-}
-
-var user User
-if err := form.Decode(req, &user); err != nil {
-	// handle error
-}
-
-```
-
-## Validations
-The `form/validate` package also offers a way to validate form data by defining a set of validation rules that can be applied to form fields. Validations are a set of established rules for different fields passed in the request.
-
-You can define these Validations to be used in your http handlers by and call the `form.Validate` function passing the `req` variable (*http.Request) and handling the `validate.Errors` returned. For example:
+`form.Decode(r, &dst)` parses the request form and populates a pointer to a struct. It supports struct `form:"..."` tags, nested structs, pointers, slices of structs (`Items[0].Name`), standard HTML checkboxes (`"on"`/`"off"` -> `bool`), and custom decoders.
 
 ```go
-// Validations for multiple fields
+type CreateUserForm struct {
+	Email    string `form:"email"`
+	Age      int    `form:"age"`
+	IsAdmin  bool   `form:"is_admin"` // decodes "true", "false", "1", "0", "on", "off"
+}
+
+func Create(w http.ResponseWriter, r *http.Request) {
+	var data CreateUserForm
+	if err := form.Decode(r, &data); err != nil {
+		server.Error(w, err, http.StatusBadRequest)
+		return
+	}
+	// ...
+}
+```
+
+### Custom & Opt-In Decoders
+
+Register a custom decoder for any type `T` with `form.RegisterCustomTypeFunc`:
+
+```go
+form.RegisterCustomTypeFunc(func(s string) (MyType, error) {
+	return ParseMyType(s)
+})
+```
+
+LeapKit also includes opt-in helpers for common application types so you don't have to write boilerplate decoders in every app:
+
+```go
+func init() {
+	// Parse additional date layouts before falling back to Go's standard layouts
+	form.RegisterDateLayouts("02/01/2006", "Jan 02, 2006")
+
+	// Parse comma-formatted integers like "1,250,000"
+	form.RegisterCommaInt()
+
+	// Decode any UUID library type (e.g. google/uuid or gofrs/uuid)
+	form.RegisterUUID(uuid.Parse)
+}
+```
+
+All three opt-in decoders treat empty or whitespace-only form values as the zero value without returning an error.
+
+## Validating Forms
+
+Define validation rules with `validate.Fields` and `validate.Field`, then call `form.Validate(r, rules)` (which automatically parses `r.Form` if it hasn't been parsed yet):
+
+```go
 rules := validate.Fields(
-	validate.Field("email", validate.Required("email is required")),
-	validate.Field(
-		"password",
-		// Validations for the field
-		validate.Required("password is required"),
-		validate.MatchRegex(regexp.MustCompile(`^(?=.*[a-z])..`),"Password must be ..."),
+	validate.Field("email",
+		validate.Required("Email is required."),
+		validate.EmailValid("Please enter a valid email address."),
+	),
+	validate.Field("role",
+		validate.Required(),
+		validate.OneOf("admin", "member", "guest"),
+	),
+	validate.Field("password",
+		validate.Required("Password is required."),
+		validate.MinLength(8, "Password must be at least 8 characters."),
 	),
 )
 
-verrs := form.Validate(req, rules)
+verrs := form.Validate(r, rules)
+```
+
+### Working with `validate.Errors`
+
+`validate.Errors` is a `map[string][]error` with helper methods:
+
+- `validate.NewErrors()` — creates an empty `Errors` map.
+- `verrs.Add(field, err)` — appends `err` to `field` (safely ignores `nil` errors).
+- `verrs.HasAny()` — returns `true` if any field has errors.
+- `verrs.Has(field)` — returns `true` if `field` has at least one error.
+- `verrs.ErrorStringFor(field)` — joins all error messages for `field` with `". "`.
+
+Because `Add` ignores `nil` errors, non-form checks (such as database uniqueness or uploaded files) integrate cleanly:
+
+```go
+verrs := form.Validate(r, rules)
+
+// File upload checks
+_, fh, _ := r.FormFile("avatar")
+verrs.Add("avatar", validate.FileRequired(fh))
+verrs.Add("avatar", validate.FileMaxSize(fh, 5<<20, "Avatar must be 5 MB or smaller."))
+
+// Database uniqueness check
+if exists, _ := users.EmailExists(data.Email); exists {
+	verrs.Add("email", errors.New("This email is already registered."))
+}
+
 if verrs.HasAny() {
-	 // handle validation errors...
+	// re-render form with verrs
 }
 ```
 
-When using leapkit validations consider the following:
-
-### Fields
-Unlike other libraries, in this package fields are taken from the request form. Names used for the validation must match the field that wants to be validated. It is expected that the form is already parsed when validating. The forms.Validate function does not parse the request form.
-
-### Validations
-A field can have multiple validations specified (Required, Length, Regex ...) and each validation can define an error message that will be returned if the validation does not pass. A field can use both built-in and custom validations.
-
-### Errors
-The output from the Validate function is a `validate.Errors` variable, which internally is a `map[string][]error` and provides some helpful functions. This structure allows to return multiple errors for a single field.
-
-Errors has three useful methods:
-
-- `HasAny()` returns true if there are any errors.
-- `Has(field string)` returns true if there are errors for the given field.
-- `StringFieldFor(field string)` returns a string with all the errors for the given field.
-
-### Built-in Rules
-
-You can build your set of rules for each validation by using the package's built-in functions.
+### Built-in Validators
 
 ```go
-// General Rules:
-func Required(message ...string) Rule
+// Presence & options
+validate.Required(message ...string) validate.ValidatorFn
+validate.OneOf(allowed ...string) validate.ValidatorFn
+validate.WithinOptions(options []string, message ...string) validate.ValidatorFn
 
-// String Rules:
-func Matches(field string, message ...string) Rule
-func MatchRegex(re *regexp.Regexp, message ...string) Rule
-func MinLength(min int, message ...string) Rule
-func MaxLength(max int, message ...string) Rule
-func WithinOptions(options []string, message ...string) Rule
+// Strings & formats
+validate.Matches(expected string, message ...string) validate.ValidatorFn
+validate.MatchRegex(re *regexp.Regexp, message ...string) validate.ValidatorFn
+validate.MinLength(min int, message ...string) validate.ValidatorFn
+validate.MaxLength(max int, message ...string) validate.ValidatorFn
+validate.EmailValid(message ...string) validate.ValidatorFn
+validate.URLValid(message ...string) validate.ValidatorFn
 
-// Number Rules:
-func EqualTo(value float64, message ...string) Rule
-func LessThan(value float64, message ...string) Rule
-func LessThanOrEqualTo(value float64, message ...string) Rule
-func GreaterThan(value float64, message ...string) Rule
-func GreaterThanOrEqualTo(value float64, message ...string) Rule
+// Numbers
+validate.EqualTo(value float64, message ...string) validate.ValidatorFn
+validate.LessThan(value float64, message ...string) validate.ValidatorFn
+validate.LessThanOrEqualTo(value float64, message ...string) validate.ValidatorFn
+validate.GreaterThan(value float64, message ...string) validate.ValidatorFn
+validate.GreaterThanOrEqualTo(value float64, message ...string) validate.ValidatorFn
 
-// Time Rules:
-func TimeEqualTo(u time.Time, message ...string) Rule
-func TimeBefore(u time.Time, message ...string) Rule
-func TimeBeforeOrEqualTo(u time.Time, message ...string) Rule
-func TimeAfter(u time.Time, message ...string) Rule
-func TimeAfterOrEqualTo(u time.Time, message ...string) Rule
+// Time
+validate.TimeEqualTo(u time.Time, message ...string) validate.ValidatorFn
+validate.TimeBefore(u time.Time, message ...string) validate.ValidatorFn
+validate.TimeBeforeOrEqualTo(u time.Time, message ...string) validate.ValidatorFn
+validate.TimeAfter(u time.Time, message ...string) validate.ValidatorFn
+validate.TimeAfterOrEqualTo(u time.Time, message ...string) validate.ValidatorFn
 
-// Utility rules
-func EmailValid(message ...string) Rule
-func URLValid(message ...string) Rule
+// Multipart file helpers (return error directly for use with verrs.Add)
+validate.FileRequired(fh *multipart.FileHeader, message ...string) error
+validate.FileMaxSize(fh *multipart.FileHeader, maxBytes int64, message ...string) error
 ```
 
-### Custom validation Rules
+### Custom Validation Rules
 
-Alternatively, you can create your own validation functions. As long as these follow the `validate.ValidatorFn` (`func([]string) error`) signature you can apply these to fields. Like in the following example:
+Any function matching `validate.ValidatorFn` (`func([]string) error`) can be passed to `validate.Field`:
 
 ```go
-// IsUnique checks in the database for a user email to be unique.
-func UniqueEmail(db *sql.DB) func([]string) error {
-	return func(emails []string) error {
-    query := "SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)"
-		stmt, err := db.Prepare(query)
-		if err != nil {
-			return err
-		}
-
-		for _, email := range emails {
-			var exists bool
-			if err := stmt.QueryRow(email).Scan(&exists); err != nil {
-				return err
-			}
-
-			if exists {
-				return fmt.Errorf("email '%s' already exists.", email)
+func NoSpaces() validate.ValidatorFn {
+	return func(values []string) error {
+		for _, v := range values {
+			if strings.Contains(v, " ") {
+				return errors.New("must not contain spaces")
 			}
 		}
-
 		return nil
 	}
 }
-
-// ...
-rules := validation.Fields(
-	// email field is checked to be:
-	// - Present
-	// - A valid email
-	// - Unique in the database
-	validation.Field("email", validate.EmailValid(), validate.Email(), UniqueEmail(db))
-  ...
-)
-...
 ```

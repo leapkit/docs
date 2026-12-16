@@ -3,83 +3,78 @@ index: 6
 title: "Errors"
 ---
 
-Leapkit provides a way to customize the response message for specific HTTP error statuses like `404 Not Found` or `500 Internal Server Error`.
+LeapKit provides simple helpers (`server.Error` and `server.Errorf`) for returning HTTP errors from handlers, along with two levels of customization: static per-status pages (`WithErrorMessage`) and a full request-aware error handler (`WithErrorHandler`).
 
-## Usage
+## Returning Errors from Handlers
 
-To set custom error messages, use the `WithErrorMessage` server option. This option accepts two parameters: the HTTP status error code and the message or template to return.
+Use `server.Error` or `server.Errorf` to log an error and write an HTTP error response in one call:
+
+```go
+func Show(w http.ResponseWriter, r *http.Request) {
+	item, err := store.Find(r.PathValue("id"))
+	if err != nil {
+		server.Error(w, err, http.StatusNotFound)
+		return
+	}
+
+	// Formatted error message:
+	if err := renderItem(w, item); err != nil {
+		server.Errorf(w, http.StatusInternalServerError, "rendering item: %v", err)
+		return
+	}
+}
+```
+
+By default, `server.Error` logs the error with `slog.Error`, detects the `Content-Type` (`text/html` or `text/plain`), sets `X-Content-Type-Options: nosniff`, and writes either the configured status page or the error text.
+
+## Custom Error Handler (`WithErrorHandler`)
+
+For full control — such as structured `slog` logging with request metadata, redacting internal `5xx` details in production, or returning HTMX-friendly error fragments/toasts — register an `ErrorHandler` via `server.WithErrorHandler`:
 
 ```go
 r := server.New(
-    // Setting message for 404 status.
-	server.WithErrorMessage(
-        http.StatusNotFound,
-        "Oops! We couldn't find the page you were looking for",
-    ),
-    // Setting message for 500 status.
-	server.WithErrorMessage(
-        http.StatusInternalServerError,
-        "There were some technical issues while processing your request",
-    ),
+	server.WithErrorHandler(func(w http.ResponseWriter, r *http.Request, status int, err error) {
+		slog.Error("request error",
+			"status", status,
+			"method", r.Method,
+			"path", r.URL.Path,
+			"error", err,
+		)
+
+		msg := err.Error()
+		if status >= http.StatusInternalServerError && os.Getenv("GO_ENV") == "production" {
+			msg = "Something went wrong. Please try again."
+		}
+
+		if r.Header.Get("HX-Request") == "true" {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(status)
+			fmt.Fprintf(w, `<div class="toast-error">%s</div>`, template.HTMLEscapeString(msg))
+			return
+		}
+
+		http.Error(w, msg, status)
+	}),
 )
 ```
 
-## HTML error pages
+`WithErrorHandler` is automatically invoked by `server.Error`, `server.Errorf`, and LeapKit's built-in 404 catch-all handler — even when middleware (like `WithSession`) wraps the `http.ResponseWriter`.
 
-Leapkit also supports returning HTML error pages. You can pass HTML templates as strings, and they will be rendered directly in the browser. Leapkit automatically sets the `Content-Type` response header based on the content passed to `WithErrorMessage`:
+## Static Status Messages & HTML Pages (`WithErrorMessage`)
 
-- If the message is plain text, the `Content-Type` is set to `text/plain`.
-- If the message is HTML, the `Content-Type` is set to `text/html`.
-
+If you only need custom static text or HTML pages for specific status codes (such as `404` or `500`), use `server.WithErrorMessage`:
 
 ```go
 r := server.New(
-    server.WithErrorMessage(http.StatusNotFound, notFoundPage())
+	server.WithErrorMessage(
+		http.StatusNotFound,
+		"Oops! We couldn't find the page you were looking for.",
+	),
+	server.WithErrorMessage(
+		http.StatusInternalServerError,
+		error500HTML(),
+	),
 )
-
-func notFoundPage() string {
-    return `
-    <html>
-        <head>
-            <title>404 Not Found</title>
-        </head>
-        <body>
-            <h1>Oops! We couldn't find the page you were looking for</h1>
-        </body>
-    </html>`
-}
 ```
 
-## Error handling
-
-When an error needs to be handled in handlers you usually need to return the error message to the client and return. This is done typically the following way:
-
-```go
-func (w http.ResponseWriter, r *http.Request) {
-...
-if err != nil {
-	http.Error(w, err.Error(), http.StatusNotFound)
-	slog.Error("Error happened", "error", err)
-
-	return
-}
-
-...
-}
-```
-
-### server.Error
-
-Leapkit provides a helper function to return an error message with a specific status code. This function is useful and acts as a shortcut for the `http.Error` function and logging the error.
-
-```go
-server.Error(w, err, http.StatusNotFound)
-```
-
-### server.Errorf
-
-In some cases you would want to format the error message before returning it. The `server.Errorf` function is a helper function that formats the error message and returns it with a specific status code.
-
-```go
-server.Errorf(w, http.StatusNotFound, "Error happened: %v", err.Error())
-```
+LeapKit inspects the message content automatically and sets `Content-Type` to `text/html` for HTML strings or `text/plain` for plain text.

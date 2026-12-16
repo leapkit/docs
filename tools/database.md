@@ -3,74 +3,73 @@ index: 2
 title: "Database management"
 ---
 
-The go tool db create provides several commands for managing the database.
+The `db` tool (`go.leapkit.dev/tools/db`) provides CLI commands for creating, dropping, resetting, and migrating SQLite3 and PostgreSQL databases during development.
 
-```bash
-go tool db <commands>
+## Installation
+
+If you created your project from `go.leapkit.dev/template`, `db` is already registered in `go.mod`. To add it to an existing project:
+
+```sh
+go get -tool go.leapkit.dev/tools/db@latest
 ```
 
-## Creating a new database
+## Configuration
 
-To create a new database, you need to run the `go tool db create` command. This command creates a new database using the value from the `DATABASE_URL` environment variable. The type of database engine will depend on the type of database URL set. Currently, Leapkit supports the creation of `SQLite3` and `PostgreSQL` databases.
+`go tool db` loads `.env` automatically (via `go.leapkit.dev/core/env.Load`) and reads `DATABASE_URL` (defaulting to `database.db?_timeout=5000&_sync=1` if unset). Real environment variables always take precedence over `.env`.
 
-```yaml
-# .env
-DATABASE_URL=postgres://user:password@host:5432/database
+```dotenv
+# .env (SQLite3)
+DATABASE_URL="database.db"
+
+# or PostgreSQL
+# DATABASE_URL="postgres://user:password@localhost:5432/myapp?sslmode=disable"
 ```
 
-```bash
+## Commands
+
+### Creating a Database
+
+```sh
 go tool db create
-✅ Database created successfully
+# ✅ Database created successfully
 ```
 
-## Deleting database
+### Dropping a Database
 
-To delete the existing database, you need to run the `go tool db drop` command. This command permanently deletes the database, **so use with caution**.
+Permanently deletes the database — use with caution:
 
-```bash
+```sh
 go tool db drop
-✅ Database dropped successfully
+# ✅ Database dropped successfully
 ```
 
-## Resetting database
+### Resetting a Database
 
-The `go tool db reset` command drops the existing database, creates a new one, and runs pending migrations. This command is useful for quickly resetting the database to a clean state.
+Drops the database, recreates it, and runs all pending migrations:
 
-```bash
+```sh
 go tool db reset
-✅ Database reset successfully
+# ✅ Database reset successfully
 ```
 
-## Migrations
+### Generating a Migration
 
-### Creating a new migration
+Creates a new timestamped `.sql` migration file in `internal/migrations` (or a custom directory via `--migration.folder`):
 
-To generate a new migration, you can use the `go tool db generate_migration` command.
-
-```bash
+```sh
 go tool db generate_migration create_users_table
-✅ Migration file `20060102150405_create_users_table.sql` generated
-```
+# ✅ Migration file `20260102150405_create_users_table.sql` generated
 
-This command will create a new migration file in the `internal/migrations` directory. If you need to place the migration file in a different location, you can use the `--migration.folder` flag.
-
-```bash
 go tool db generate_migration create_users_table --migration.folder=custom/path/migrations
-✅ Migration file `20060102150405_create_users_table.sql` generated
 ```
 
-### Running migrations
+### Running Migrations
 
-To migrate the database to the latest version, you need to run the `go tool db migrate`. This command applies any pending migrations to the database, ensuring it is up-to-date with the latest changes.
+Applies all pending `.sql` migrations in `internal/migrations` (or a custom directory via `--migration.folder`):
 
-```bash
+```sh
 go tool db migrate
-✅ Migrations ran successfully
-```
+# ✅ Migrations ran successfully
 
-By default, the toll will run all pending migrations located in the `internal/migrations` directory. If you need to specify a different location, you can use the `--migration.folder` flag.
-
-```bash
 go tool db migrate --migration.folder=custom/path/migrations
-✅ Migrations ran successfully
 ```

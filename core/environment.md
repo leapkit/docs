@@ -3,50 +3,69 @@ title: Environment Variables
 index: 5
 ---
 
-Leapkit provides a handy tool to load environment variables from a `.env` file. This feature is useful when you want to load your environment variables from a file instead of setting them directly in your system, like when you're in `development` mode.
+LeapKit's `env` package (`go.leapkit.dev/core/env`) loads variables from `.env` files explicitly — without `init()` side effects — so configuration is predictable and never overwrites real environment variables set by Docker, CI, or your shell.
 
-The leapkit template provides a `.env` file with some default values that you can use as a starting point. This is the initial configuration:
+## Loading `.env` Explicitly
 
-```.env
-DATABASE_URL="leapkit.db"
+Call `env.Load()` at the start of `main()`:
+
+```go
+package main
+
+import (
+	"log/slog"
+
+	"go.leapkit.dev/core/env"
+)
+
+func main() {
+	if err := env.Load(); err != nil {
+		slog.Error("loading .env file", "error", err)
+	}
+
+	// Read os.Getenv(...) after env.Load()
+}
+```
+
+### Key Behaviors
+
+- **Default path**: Calling `env.Load()` with no arguments loads `".env"`.
+- **Missing files are ignored**: In production, where `.env` does not exist and variables come from the platform, `env.Load()` returns `nil`.
+- **Never overwrites existing variables**: `env.Load()` only sets variables that are not already present in the process environment (`os.LookupEnv`).
+- **Multiple files & precedence**: Pass multiple paths in priority order — earlier files take precedence over later ones:
+
+```go
+// .env.local overrides .env; real process env vars override both.
+_ = env.Load(".env.local", ".env")
+```
+
+> **Tip:** Read `os.Getenv(...)` inside functions (such as `internal.New()`) rather than package-level `var` initializers so `env.Load()` in `main()` always runs first.
+
+## `.env` File Format
+
+The starter template ships with a `.env` file for local development:
+
+```dotenv
+DATABASE_URL="database.db"
 GO_ENV="development"
+HOST="0.0.0.0"
 PORT="3000"
 SESSION_SECRET="secret"
 SESSION_NAME="leapkit_session"
 ```
 
-Depending on your project, you may choose to add or remove some of these variables. For example, if your application does not use sessions, you can eliminate the `SESSION_SECRET` and `SESSION_NAME` variables.
-Additionally, there is the `HOST` env variable used by Leapkit which default value is `0.0.0.0`, but you can customize it to suit your needs.
+### Supported Syntax
 
-```.env
-HOST="0.0.0.0"
-PORT="8080"
-```
+- **Comments**: Lines starting with `#` and blank lines are ignored.
+- **`export` prefix**: Optional `export KEY=value` lines are supported.
+- **Quotes**: Single-quoted (`'value'`) and double-quoted (`"value"`) values are unquoted automatically.
+- **Multi-line values**: Double-quoted values can span multiple lines:
 
-### Adding Comments
+```dotenv
+# Comments are ignored
+export PORT=8080
 
-You can also add comments to your `.env` file by starting the line with a `#` character.
-
-```.env
-# This is a comment
-PORT=8080
-```
-### Multi-line values
-
-You can also add multi-line values to your `.env` file by wrapping the value between quotes .
-
-```.env
-GITHUB_SECRET_KEY="-----BEGIN RSA PRIVATE KEY-----
+PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----
 MIIEpAIBAAKCAQEAqTmwQppL07nBl/0TEQ5sHcqj/Iz9BmuaaEu26jMXYt1QttHn
 -----END RSA PRIVATE KEY-----"
 ```
-
-## Loading the environment variables
-
-To load the environment variables from the `.env` file into your application, perform an underscore import in your main.go file:
-
-```go
-// main.go
-import _ "go.leapkit.dev/core/envload"
-```
-

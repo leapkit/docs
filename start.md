@@ -3,66 +3,111 @@ title: Getting Started
 index: 2
 ---
 
-The only requirement to start using Leapkit is to have installed **Go 1.24 or higher** on your machine. You can download Go from [here](https://golang.org/dl/). Ensure that you install the latest version of Go.
+The only requirement to start using LeapKit is **Go 1.27 or higher**. You can download the latest release from [go.dev/dl](https://go.dev/dl/).
 
-Once you have installed Go, you can proceed to generate your first project:
+## Create a New Project
+
+Generate a new LeapKit application using `gonew` and the official template:
 
 ```sh
-go run rsc.io/tmp/gonew@latest go.leapkit.dev/template@latest [name]
+go run golang.org/x/tools/cmd/gonew@latest go.leapkit.dev/template@latest myapp
+cd myapp
 ```
 
-This command will create a new directory with the name of your app into the current path.
+This creates a ready-to-run Go web application in `./myapp`.
 
-## Folder structure
+## Project Structure
 
-The Leapkit directory will contain the following structure:
+A freshly generated LeapKit project looks like this:
 
 ```text
 ├── bin/
 ├── cmd/
-│    ├── app/
-│    │    └── main.go
-│    ├── migrate/
-│    │    └── migrate.go
+│   ├── app/
+│   │   └── main.go            # App entrypoint (env.Load + graceful ListenAndServe)
+│   └── migrate/
+│       └── migrate.go         # Standalone migration runner for deploys
 ├── internal/
-│    ├── home/
-│    │    ├── index.go
-│    │    └── index.html
-│    ├── migrations/
-│    │    ├── 0_migrations.sql
-│    │    ├── 20241113163842_add_pragmas.sql
-│    │    └── migrations.go
-│    ├── system/
-│    │    ├── assets/
-│    │    │    ├── application.js
-│    │    │    ├── assets.go
-│    │    │    └── tailwind.css
-│    │    └── layout.html
-│    └── app.go
+│   ├── home/
+│   │   ├── index.go           # HTTP handler
+│   │   └── index.html         # Plush HTML template
+│   ├── migrations/
+│   │   ├── 0_migrations.sql
+│   │   ├── 20241113163842_add_pragmas.sql
+│   │   └── migrations.go      # Embedded SQL migrations
+│   ├── system/
+│   │   ├── assets/
+│   │   │   ├── application.js
+│   │   │   ├── assets.go      # Embedded static assets
+│   │   │   └── tailwind.css
+│   │   └── layout.html        # Default HTML layout
+│   └── app.go                 # Server, middleware, and route wiring
 ├── .dockerignore
-├── .env
+├── .env                       # Local development environment variables
 ├── .gitignore
-├── database.db
-├── Dockerfile
+├── Dockerfile                 # Multi-stage Debian Trixie production build
 ├── go.mod
 ├── go.sum
-├── Procfile
+├── Procfile                   # Processes managed by `go tool dev`
 └── README.md
 ```
 
-Navigate into the project folder and download the project dependencies:
+## Install Dependencies & Run Locally
+
+Download Go modules and the Tailwind CSS binary:
 
 ```sh
 go mod download && go tool tailo download
 ```
-_The `go tool tailo download` command is required to fetch the Tailwind CSS binary._
 
-### Starting the Application
+Run database migrations:
 
-To run the application, you can use the `go tool dev` command. [Read more](/tools/serve.html).
+```sh
+go tool db migrate
+```
+
+Start the development server (with live reload and Tailwind watching via `Procfile`):
 
 ```sh
 go tool dev
 ```
 
-Once the application runs, it should be accessible locally at [https://localhost:3000](https://localhost:3000).
+Your app is now running at [http://localhost:3000](http://localhost:3000).
+
+## How Entrypoints Work
+
+`cmd/app/main.go` explicitly loads `.env` (without overwriting real environment variables) and listens with graceful shutdown on `SIGINT`/`SIGTERM`:
+
+```go
+func main() {
+	if err := env.Load(); err != nil {
+		slog.Error("loading .env file", "error", err)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	app := internal.New()
+	slog.Info("server started", "addr", app.Addr())
+
+	if err := app.ListenAndServe(ctx); err != nil {
+		slog.Error("server stopped", "error", err)
+	}
+}
+```
+
+## Deploying with Docker
+
+The template includes a multi-stage `Dockerfile` based on `golang:1.27-trixie` and `debian:trixie-slim` that compiles Tailwind CSS, builds both `app` and `migrate` binaries, and runs `migrate && exec app` on startup:
+
+```sh
+docker build -t myapp .
+docker run -p 3000:3000 -e GO_ENV=production myapp
+```
+
+## Next Steps
+
+- Learn about [**Routing, Middleware & Services**](/core/routing.html)
+- Configure [**Sessions & Flashes**](/core/session.html)
+- Set up [**Database & Migrations**](/core/database.html)
+- Explore [**LeapKit CLI Tools**](/tools/serve.html)

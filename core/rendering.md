@@ -3,278 +3,100 @@ title: Rendering
 index: 7
 ---
 
-Leapkit offers the `render` package which handles and renders the HTML files in your project.
+LeapKit's `render` package renders HTML templates using the [Plush](https://github.com/gobuffalo/plush) templating engine, with support for layouts, partials, custom helpers, and automatic live reloading from disk during development.
 
-## Setting up
+## Setup
 
-Philosophy of the render engine is that it lives in the application context and is called within each handler when you need to render an HTML page. So, to setup this in your application you need to set the engine in context by using its `Middleware` function.
-
-
-### The `Middleware` function
-
-> **NOTE:** You have the option to use the `InCtx` function as an alternative. This one perform the same action as `Middleware`.
-
-This is the way that the `render` package provides to initialize the render engine in the context of your application, this function receives the file system (`fs.FS`) which is pointing to your HTML files dir. This function returns a middleware that must be used by the router.
+Register `render.Middleware` on your router so every request receives a render page in its context:
 
 ```go
-import "go.leapkit.dev/leapkit/core/render"
-
-var (
-    renderMW = render.Middleware(templates.FS)
-    // or
-    // renderMW = render.InCtx(templates.FS)
-)
-// ...
-func appRoutes() {
-    s := server.New()
-
-    s.Use(renderMW)
-    //...
-}
-```
-
-### Options
-
-The `Middleware` function allows some options that you can set when this is being called:
-
-#### WithDefaultLayout
-
-This option allows you to set the base template on which all HTML files will be built.
-
-```text
-├── project/
-│	├── custom_path
-│	│   └── layout.html
-│	└── templates.go  // FS
-```
-
-```go
-// renderMW = render.InCtx(...
-renderMW = render.Middleware(templates.FS,
-    render.WithDefaultLayout("custom_path/layout.html"),
-)
-```
-
-#### WithHelpers
-
-This is another option which allows you to set helpers that you can use in your templates.
-
-```go
-myHelpers = map[string]any{
-    //...
-}
-
-// renderMW = render.InCtx(...
-renderMW = render.Middleware(templates.FS,
-    render.WithHelpers(myHelpers),
-)
-```
-
-## Getting the render engine
-
-To get the render engine from context, you can use the `FromCtx()` function which receives a context parameter.
-
-```go
-func appHandler(w http.ResponseWriter, r *http.Request) {
-    rw := render.FromCtx(r.Context())
-}
-```
-
-## Setting variables in context
-
-You can set variables that will be used within HTML pages by using the `Set` render engine method
-
-```go
-func appHandler(w http.ResponseWriter, r *http.Request) {
-    rw := render.FromCtx(r.Context())
-
-    rw.Set("myVariable", value)
-}
-
-```
-
-
-## Rendering HTML pages
-
-The render engine counts with three different ways to render an HTML content, let's take a look by using this example:
-
-
-```text
-├── templates/
-│	├── layouts/
-│	│   ├── default.html
-│	│   └── simple.html
-│	├── users/
-│	│   └── list.html
-│	│
-│	└── templates.go
-│
-├── internal/
-│	├── users/
-│	│   └── users.go
-│	│
-│	└── routes.go
-```
-
-```html
-<!-- templates/layouts/default.html -->
-<html>
-    <body class="h-full">
-        <header class="header-class"></header>
-        <%= yield %>
-        <footer class="footer-class"></footer>
-    </body>
-</html>
-```
-
-```html
-<!-- templates/layouts/simple.html -->
-<html>
-    <body>
-        <%= yield %>
-    </body>
-</html>
-```
-
-```html
-<!-- templates/users/list.html -->
-<ul>
-    <%= for (user) in users { %>
-        <li><%= user %></li>
-    <% } %>
-</ul>
-```
-
-```go
-// templates/templates.go
-package templates
-
-import "embed"
-
-//go:embed */*.html
-var FS embed.FS
-```
-
-```go
-// templates/users/users.go
-package users
-
-
-var usersList = []string{
-    "John Smith",
-    "Smart Josh",
-}
-
-func UserListHandler(w http.ResponseWriter, r *http.Request) {
-    rw := render.FromCtx(r.Context())
-
-    rw.Set("users", usersList)
-    // ...
-}
-```
-
-```go
-// internal/routes.go
 package internal
 
 import (
-    "app/templates"
-    "app/internal/users"
-    "github.com/leapkit/leapkit/core/render"
-	"github.com/leapkit/leapkit/core/server"
+	"embed"
+
+	"go.leapkit.dev/core/render"
+	"go.leapkit.dev/core/server"
 )
 
-var (
-    // renderMW = render.InCtx(...
-    renderMW = render.Middleware(templates.FS,
-        render.WithDefaultLayout("layouts/default.html"),
-    )
-)
+//go:embed **/*.html
+var tmpls embed.FS
 
-func Mount(r server.Router) {
-    r.Use(renderMW)
-    r.HandleFunc("GET /users/{$}", users.UserListHandler)
+func New() App {
+	r := server.New()
+
+	r.Use(render.Middleware(
+		render.TemplateFS(tmpls, "internal"),
+		render.WithDefaultLayout("system/layout.html"),
+		render.WithHelpers(map[string]any{
+			"appName": func() string { return "My App" },
+		}),
+	))
+
+	// ...
 }
 ```
 
-### Render
+### Live Reloading with `render.TemplateFS`
 
-This method renders the HTML page on the base layout.
+`render.TemplateFS(embeddedFS, dir)` automatically switches behavior based on `GO_ENV`:
+
+- When `GO_ENV` is `"development"` (or unset), templates are read directly from `dir` on disk so edits appear immediately on refresh without rebuilding.
+- In `"production"` (or any other environment), templates are served from `embeddedFS` inside the compiled binary.
+
+### Options
+
+- **`render.WithDefaultLayout(path)`**: Sets the base layout template used by `rw.Render(...)`.
+- **`render.WithHelpers(map[string]any)`**: Registers global helper functions or values available to all templates.
+
+> **Note:** `render.InCtx` is an alias for `render.Middleware`.
+
+## Rendering Templates in Handlers
+
+Retrieve the page renderer from the request context with `render.FromCtx(r.Context())`, attach template variables with `rw.Set(key, value)`, and render:
 
 ```go
-func UserListHandler(w http.ResponseWriter, r *http.Request) {
-    rw := render.FromCtx(r.Context())
+func Index(w http.ResponseWriter, r *http.Request) {
+	rw := render.FromCtx(r.Context())
+	rw.Set("users", []string{"Alice", "Bob"})
 
-    rw.Set("users", usersList)
-    if err := rw.Render("users/index.html"); err != nil {
-        // handle the err
-    }
-    // ...
+	if err := rw.Render("users/index.html"); err != nil {
+		server.Errorf(w, http.StatusInternalServerError, "rendering page: %v", err)
+	}
 }
 ```
 
+### Render Methods
+
+Assuming a default layout (`system/layout.html`) that outputs `<%= yield %>`:
+
+- **`rw.Render("users/index.html")`** — renders the template wrapped in the default layout.
+- **`rw.RenderWithLayout("users/index.html", "system/minimal.html")`** — renders the template wrapped in a specific layout.
+- **`rw.RenderClean("users/row.html")`** — renders the template with **no layout** (ideal for HTMX partial responses).
+
+### Example Templates
+
 ```html
-<!-- Result -->
+<!-- internal/system/layout.html -->
+<!DOCTYPE html>
 <html>
-    <body class="h-full">
-        <header class="header-class"></header>
-        <ul>
-            <li>John Smith</li>
-            <li>Smart Josh</li>
-        </ul>
-        <footer class="footer-class"></footer>
-    </body>
+<head>
+	<link rel="stylesheet" href="<%= assetPath(`application.css`) %>">
+	<%= importMap() %>
+</head>
+<body>
+	<%= yield %>
+</body>
 </html>
 ```
 
-### RenderWithLayout
-
-This method renders the HTML page on an specific layout.
-
-```go
-func UserListHandler(w http.ResponseWriter, r *http.Request) {
-    rw := render.FromCtx(r.Context())
-
-    rw.Set("users", usersList)
-    if err := rw.RenderWithLayout("users/index.html", "layouts/simple.html"); err != nil {
-        // handle the err
-    }
-    // ...
-}
-```
-
 ```html
-<!-- Result -->
-<html>
-    <body>
-        <ul>
-            <li>John Smith</li>
-            <li>Smart Josh</li>
-        </ul>
-    </body>
-</html>
-```
-
-### RenderClean
-
-The following method renders the HTML file without wrapping it within any layout.
-
-```go
-func UserListHandler(w http.ResponseWriter, r *http.Request) {
-    rw := render.FromCtx(r.Context())
-
-    rw.Set("users", usersList)
-    if err := rw.RenderClean("users/index.html"); err != nil {
-        // handle the err
-    }
-    // ...
-}
-```
-
-```html
-<!-- Result -->
+<!-- internal/users/index.html -->
 <ul>
-    <li>John Smith</li>
-    <li>Smart Josh</li>
+	<%= for (user) in users { %>
+		<li><%= user %></li>
+	<% } %>
 </ul>
 ```
+
+Values set in LeapKit's request valuer (such as `request`, `currentURL`, `assetPath`, `importMap`, `flash`, and `session`) are automatically available inside your Plush templates.

@@ -3,22 +3,41 @@ index: 1
 title: "Serving your app"
 ---
 
-The `dev` tool provides a way to run your Leapkit app in `development` mode. It reads the `Procfile` in the root of the folder and starts the processes defined in it.
+The `dev` tool (`go.leapkit.dev/tools/dev`) runs your LeapKit app in development mode with live reloading and multi-process orchestration via a `Procfile`.
+
+## Installation
+
+If you created your project from `go.leapkit.dev/template`, `dev` is already registered in `go.mod`. To add it to an existing Go project:
+
+```sh
+go get -tool go.leapkit.dev/tools/dev@latest
+```
+
+## Usage
+
+Define the processes you want to run locally in a `Procfile` at the root of your project:
 
 ```yaml
 # Procfile
-app: go run cmd/app/main.go
-wrk: go run cmd/wrk/main.go
+app: go run ./cmd/app
+css: go tool tailo --watch --i internal/system/assets/tailwind.css -o internal/system/assets/application.css
 ```
 
-```bash
+Start all processes with:
+
+```sh
 go tool dev
-2006-01-02 03:04:05 app | Server started at 0.0.0.0:3000
-2006-01-02 03:04:05 wrk | Starting worker
 ```
 
-This tool also provides you with the live code reload by listening for changes in `.go` files. You can also run the `go tool dev` command with the `--watch.extensions` flag to specify the file extensions to watch for changes.
+```text
+2026-01-02 03:04:05 app | server started addr=0.0.0.0:3000
+2026-01-02 03:04:05 css | watching internal/system/assets/tailwind.css
+```
 
-```bash
+## Live Reloading
+
+`go tool dev` watches for changes in `.go` files and automatically rebuilds and restarts your processes. Use `--watch.extensions` to watch additional file extensions:
+
+```sh
 go tool dev --watch.extensions=.go,.html,.css,.js
 ```
