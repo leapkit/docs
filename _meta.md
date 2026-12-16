@@ -8,6 +8,7 @@ index: -1
 favicon: "/assets/favicon.png"
 logo:
   src: "/assets/logo.svg"
+  dark_src: "/assets/logo-dark.svg"
   link: "/"
 
 theme:
