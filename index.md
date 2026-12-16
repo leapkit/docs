@@ -3,14 +3,37 @@ title: "LeapKit 🚀🎒"
 index: 1
 ---
 
-LeapKit is a collection of packages to help you build your next application with Go. Its main purpose is to make web development as fast and simple as possible and is targeted at web developers trying to take the leap and launch their next project.
+Welcome to **LeapKit** — a lightweight, modular Go web toolkit built directly on top of Go's standard library (`net/http`, `database/sql`, `io/fs`).
 
-There are two main components of LeapKit:
-- [The LeapKit Core](https://github.com/leapkit/core)
-- [The LeapKit Tools](https://github.com/leapkit/tools)
+LeapKit is designed for developers who want to ship real web applications in Go without fighting heavy frameworks or complex frontend build pipelines. Every package can be adopted on its own or combined into a cohesive full-stack setup.
 
-## LeapKit Core
-The Leapkit Core module is a collection of packages that provide a set of essential tools for building web applications in Go.
+## Why LeapKit?
 
-## LeapKit Tools
-The Leapkit tools are a set of CLI binaries that help you develop your LeapKit based applications. Project initialization, database management and live code reloading are included in the tools.
+- **Built on the standard library**: Uses standard `http.Handler`, `http.HandlerFunc`, Go 1.22+ routing patterns, and `database/sql`.
+- **Modular by design**: Import only the packages you need — routing, sessions, forms, assets, rendering, database, or environment loading.
+- **Production defaults out of the box**: Safe HTTP timeouts, graceful shutdown, gzipped & fingerprinted static assets with immutable caching, and type-safe service wiring.
+- **No JS bundler required**: Manage frontend modules with native browser import maps and `go tool importmap`.
+- **Single-binary deploys**: Embed templates, static assets, and SQL migrations right into your Go binary.
+
+## Ecosystem
+
+LeapKit is organized into three repositories:
+
+| Repository | Description |
+| :--- | :--- |
+| [**leapkit/core**](https://github.com/leapkit/core) | Core Go packages (`server`, `server/session`, `assets`, `db`, `render`, `form`, `form/validate`, `env`) |
+| [**leapkit/tools**](https://github.com/leapkit/tools) | Developer CLI tools (`dev`, `db`, `importmap`) invoked via Go 1.24+ `go tool` |
+| [**leapkit/template**](https://github.com/leapkit/template) | Starter project template with routing, SQLite, migrations, Tailwind CSS, and a Debian `Dockerfile` |
+
+## What's Inside Core?
+
+- [**Routing & Server**](/core/routing.html) — `server.New`, route grouping, inline `Router.With`, typed context keys (`server.NewKey[T]`), shared `server.Services`, safe timeouts, and graceful `ListenAndServe(ctx)`.
+- [**Session**](/core/session.html) — Cookie-based sessions, `session.Clear`, nil-safe typed flashes, sliding inactivity `session.Timeout`, and `MintCookie` / `WithTestSession` helpers.
+- [**Errors**](/core/errors.html) — Custom status pages with `WithErrorMessage` and full request-aware error handling with `WithErrorHandler`.
+- [**Assets**](/core/assets.html) — Concurrency-safe fingerprinting, import maps, pooled gzip compression, and immutable production caching via `Manager.Handler`.
+- [**Forms & Validation**](/core/forms.html) — Struct decoding (including nested structs, slices, and HTML checkboxes), opt-in UUID/date/comma-int decoders, and composable field/file validators.
+- [**Database**](/core/database.html) — SQLite3 and PostgreSQL connection helpers (`db.ConnectionFn`, `db.Params`), database creation/dropping, and embedded SQL migrations.
+- [**Rendering**](/core/rendering.html) — Plush HTML templates with layouts, partials, helpers, and live disk reloading in development via `render.TemplateFS`.
+- [**Environment Variables**](/core/environment.html) — Explicit `env.Load` without `init()` side effects.
+
+Ready to build? Head over to [**Getting Started**](/start.html) to scaffold your first app in under a minute.

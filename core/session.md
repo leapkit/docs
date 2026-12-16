@@ -3,78 +3,142 @@ index: 8
 title: "Session"
 ---
 
-Leapkit provides a way to set a session in your app to persist values needed throughout the app by using the [gorilla/sessions](https://github.com/gorilla/sessions) package.
-
-> **Note:** Leapkit only uses session-based cookies to manage session state. These cookies are temporary and are automatically deleted when the are expired. Any other type of cookies is not used, such as persistent or third-party cookies.
+LeapKit's `server/session` package manages cookie-based sessions using [gorilla/sessions](https://github.com/gorilla/sessions), with ergonomic helpers for reading/writing values, expiring sessions, nil-safe string flashes, sliding inactivity timeouts, CLI cookie minting, and unit testing.
 
 ## Setup
 
-To set the session in your app, you have to use the `server.WithSession` server option and pass a session secret key and the session name.
+Enable sessions on your server with `server.WithSession`:
 
 ```go
-s := server.New(
-   server.WithSession("secret_key", "session_name"),
+r := server.New(
+	server.WithSession(
+		sessionSecret,
+		sessionName,
+		session.WithSecure(os.Getenv("GO_ENV") == "production"),
+		session.WithSameSite(http.SameSiteLaxMode),
+		session.WithMaxAge(86400 * 7),
+	),
 )
 ```
 
-## Handling session values and flashes
+### Cookie Options
 
-To use the session struct within your handler, retrieve it from the context using the `session.FromCtx()` function. Then, you can manage your session values according to the `gorilla/session` package [docs](https://pkg.go.dev/github.com/gorilla/sessions). For instance:
+| Option | Description |
+| :--- | :--- |
+| `session.WithDomain(domain)` | Sets the cookie `Domain` (useful for sharing sessions across subdomains) |
+| `session.WithPath(path)` | Sets the cookie `Path` |
+| `session.WithMaxAge(seconds)` | Sets the cookie `MaxAge` (`< 0` deletes immediately) |
+| `session.WithHTTPOnly(bool)` | Sets the `HttpOnly` flag (default: `true`) |
+| `session.WithSecure(bool)` | Sets the `Secure` flag (enable in production over HTTPS) |
+| `session.WithSameSite(mode)` | Sets `SameSite` policy (default: `http.SameSiteLaxMode`) |
+
+## Reading, Writing & Clearing Values
+
+Use the package helpers to work with session values safely without manual context assertions:
 
 ```go
-func Handler(w http.ResponseWriter, r *http.Request) {
-    ss := session.FromCtx(r.Context())
+// Store a value (automatically saved when the response is written)
+if err := session.Set(r, w, "user_id", user.ID); err != nil {
+	server.Error(w, err, http.StatusInternalServerError)
+	return
+}
 
-    // setting a session value
-    ss.Values["sessionVal"] = "value"
+// Read a value
+val, exists, err := session.Get(r, "user_id")
 
-    // getting a session value
-    myVal := ss.Values["sessionVal"].(string)
+// Delete a single key
+_ = session.Delete(r, w, "user_id")
 
-    // adding a flash message
-    ss.AddFlash("welcome!")
-    ss.AddFlash("peter", "username_flash")
-    // {
-    // 	"_flash": ["welcome!"],
-    // 	"username_flash": ["peter"],
-    // }
-
-    // getting flash messages
-    flashes := ss.Flashes("username_flash")
-    // ["peter"]
-    // ...
+// Logout / auth failure: wipe all values, expire the cookie (MaxAge = -1), and save
+if err := session.Clear(r, w); err != nil {
+	slog.Error("clearing session", "error", err)
 }
 ```
 
-You can omit the `session.Save()` method **only** if you use `http.ResponseWriter` methods because the response writer is replaced by a Leapkit session implementation, which saves the current session. Otherwise, you have to use it.
+> **Note:** Sessions are automatically persisted when any response header or body is written. Use `session.Save(r, w)` explicitly only before upgrades (such as WebSockets) or long-running streaming handlers.
 
-## Registering custom session types
+If you need the underlying `*sessions.Session` directly, call `session.FromCtx(r.Context())`.
 
-To register custom session types, you can use the `session.RegisterSessionTypes()` function. This function takes a variable number of session types as arguments and registers them with the session manager.
+## Typed, Nil-Safe Flashes
 
-> **WARNING:** The [RFC 6265](https://www.rfc-editor.org/rfc/rfc6265.html#section-6) advises keeping cookie sizes as small as possible to minimize network bandwidth. So please, ensure your cookie only holds essential data.
+Use `session.AddFlash`, `session.Flash`, and `session.Flashes` for one-time messages without panics or `[]any` type assertions:
 
 ```go
-type User struct {
-	Name string
-	Age int
-	Address Address
-}
+// Set a flash message (pass "" for the default flash key)
+_ = session.AddFlash(r, "success", "Profile updated!")
 
-type Address struct {
-	City, Country string
-}
+// Consume the first string flash for a key (returns "" if missing or session is nil)
+msg := session.Flash(r, "success")
 
-session.RegisterSessionTypes(User{}, Address{})
+// Or consume all string flashes for a key
+msgs := session.Flashes(r, "error")
+```
 
-ss.Values["user"] = User{
-		Name: "John Smith",
-		Age:  30,
-		Address: Address{
-			City:    "New York",
-			Country: "USA",
+In Plush templates, `WithSession` also registers a nil-safe `flash(key)` helper automatically:
+
+```html
+<% if (flash("success") != "") { %>
+	<div class="alert"><%= flash("success") %></div>
+<% } %>
+```
+
+## Sliding Inactivity Timeout
+
+Use `session.Timeout(duration, throttle, onExpire)` to expire inactive sessions without rewriting cookies on every rapid or HTMX request:
+
+```go
+r.Group("/app", func(app server.Router) {
+	app.Use(session.Timeout(
+		7*24*time.Hour, // expire after 7 days of inactivity
+		time.Minute,    // refresh activity timestamp at most once per minute
+		func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
 		},
-	}
+	))
 
-user := ss.Values["user"].(User)
+	app.HandleFunc("GET /dashboard", dashboard.Show)
+})
 ```
+
+When a session expires, `Timeout` automatically calls `session.Clear(r, w)` and invokes `onExpire` (or returns `401 Unauthorized` if `onExpire` is `nil`).
+
+## CLI Cookie Minting & Testing Helpers
+
+### Minting Signed Cookies (`session.MintCookie`)
+
+Local CLI tools and integration tests can mint valid signed cookies using the exact same configuration as `server.WithSession`:
+
+```go
+cookie, err := session.MintCookie(
+	secret,
+	"leapkit_session",
+	map[string]any{"user_id": "42"},
+	session.WithMaxAge(3600),
+)
+```
+
+### Unit Testing Handlers (`session.WithTestSession`)
+
+Attach a pre-populated session to an `*http.Request` in one line:
+
+```go
+req := httptest.NewRequest(http.MethodGet, "/dashboard", nil)
+req, sess := session.WithTestSession(req, map[string]any{
+	"user_id": "42",
+})
+```
+
+## Registering Custom Types
+
+To store custom structs in a session cookie, register them with `gob` once at startup:
+
+```go
+type SessionUser struct {
+	ID    string
+	Email string
+}
+
+session.RegisterSessionTypes(SessionUser{})
+```
+
+> **Warning:** Keep cookie payloads small (RFC 6265 limits cookies to ~4 KB). Store identifiers like a user ID rather than large structs whenever possible.

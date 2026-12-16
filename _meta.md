@@ -1,7 +1,7 @@
 ---
 name: Leapkit
 description: "LeapKit a collection of tools to help you build your next application with Go"
-keywords: "golange,tooling,kit,leapkit,leap,go"
+keywords: "golang,tooling,kit,leapkit,leap,go"
 
 # Index defines where the pages in the root will be positioned.
 index: -1

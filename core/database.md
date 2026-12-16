@@ -3,156 +3,124 @@ index: 2
 title: "Database"
 ---
 
-Leapkit's `db` package streamlines database management operations. It offers you support for both [**PostgreSQL**](https://www.postgresql.org/) and [**SQLite3**](https://www.sqlite.org/) database engines.
+LeapKit's `db` package streamlines database setup, connection management, and SQL migrations on top of Go's standard `database/sql`, with built-in support for [**SQLite3**](https://www.sqlite.org/) and [**PostgreSQL**](https://www.postgresql.org/).
 
-These are the tools that you can find within the `db` package:
+## Database Drivers
 
-- **Management**: Create and delete your database.
-- **Connection**: Establish and manage database connections.
-- **Migrations**: Modify the database data and schema structures.
+Import the driver package for your database engine in `main.go` (or your database package):
 
-Let's explore each tool in detail.
+- **SQLite3**: `_ "github.com/mattn/go-sqlite3"`
+- **PostgreSQL**: `_ "github.com/lib/pq"`
 
-## Management
+## Connecting to a Database
 
-The `db` package offers two essential functions: `Create()` and `Drop()`. These functions enable you to set up and manage your database for your project. Simply provide the database URL as a parameter to create it. These functions internally identify, based on the URL structure, which *database engine* will be used to process the action.
+Use `db.ConnectionFn` to build a reusable `db.ConnFn` (`func() (*sql.DB, error)`) that manages a shared connection pool:
 
-```go
-import "go.leapkit.dev/core/db"
-
-var databaseURL = "postgres://user:password@host:port/db_name"
-
-// Creating the database...
-if err := db.Create(databaseURL); err != nil {
-    // handle the error
-}
-
-// Dropping the database...
-if err := db.Drop(databaseURL); err != nil {
-    // handle the error
-}
-```
-
-## Connection
-
-To establish a connection with your database in your app, use the `ConnectionFn` function, which returns the `*sql.DB` and an `error` if the connection cannot be established.
+### SQLite3 (with pragmas via `db.Params`)
 
 ```go
-var (
-    databaseURL = "postgres://user:password@host:port/db_name"
+package internal
 
-    DB = db.ConnectionFn(databaseURL)
+import (
+	"cmp"
+	"os"
+
+	"go.leapkit.dev/core/db"
+	_ "github.com/mattn/go-sqlite3"
 )
 
-conn, err := DB()
+var DBFn = db.ConnectionFn(
+	cmp.Or(os.Getenv("DATABASE_URL"), "database.db"),
+	db.WithDriver("sqlite3"),
+	db.Params(
+		"_busy_timeout", "5000",
+		"_journal_mode", "WAL",
+		"_sync", "1",
+		"_cache_size", "8192",
+		"_txlock", "deferred",
+	),
+)
+```
+
+### PostgreSQL
+
+By default, `db.ConnectionFn` uses the `postgres` driver:
+
+```go
+var DBFn = db.ConnectionFn(
+	os.Getenv("DATABASE_URL"), // e.g. postgres://user:password@localhost:5432/myapp?sslmode=disable
+)
+```
+
+Calling `DBFn()` returns the `*sql.DB` connection:
+
+```go
+conn, err := DBFn()
 if err != nil {
-    // handle the error
+	return err
 }
 ```
 
-### Options
+## Creating & Dropping Databases
 
-By default, the `ConnectionFn` function is configured to connect to a **PostgreSQL** database engine. But if you want to connect to your **SQLite3** database, you should use the `db.WithDriver()` option. With this you can define the driver to stablish the connection with the database. The allowed driver names are:
-
-- `postgres`
-- `sqlite` or `sqlite3`
+`db.Create(url)` and `db.Drop(url)` inspect the URL to determine whether to create or remove a SQLite file or PostgreSQL database:
 
 ```go
-databaseURL = "/path/to/your/sqlite3.db"
+if err := db.Create(databaseURL); err != nil {
+	return err
+}
 
-DB = db.ConnectionFn(databaseURL, db.WithDriver("sqlite3"))
-```
-
-### Setting up drivers
-
-So that the `db` package can connect to your database, ensure that you import the specific driver package for the database engine you want to use.
-
-- PostgreSQL: `github.com/lib/pq`
-- SQLite3: `github.com/mattn/go-sqlite3`
-
-### Examples
-
-#### Connecting to a PostgreSQL database engine
-
-```go
-package main
-
-import (
-    "go.leapkit.dev/core/db"
-    _ "github.com/lib/pq" // importing the PostgreSQL driver.
-)
-
-var (
-    databaseURL = "postgres://user:password@host:port/db_name"
-
-    DB = db.ConnectionFn(databaseURL)
-)
-
-func myAwesomeFunc() {
-    conn, err := DB()
-    if err != nil {
-        // handle the error
-    }
-    // ...
+if err := db.Drop(databaseURL); err != nil {
+	return err
 }
 ```
 
-#### Connecting to a SQLite3 database engine
+During development, you can also run `go tool db create`, `go tool db drop`, and `go tool db reset` — see [Database Management CLI](/tools/database.html).
 
-```go
-package main
-
-import (
-    "go.leapkit.dev/core/db"
-    _ "github.com/mattn/go-sqlite3" // importing the SQLite3 driver.
-)
-
-var (
-    databaseURL = "/path/to/your/sqlite3.db"
-
-    DB = db.ConnectionFn(databaseURL, db.WithDriver("sqlite3"))
-)
-
-// ...
-func myAwesomeFunc() {
-    conn, err := DB()
-    if err != nil {
-        // handle the error
-    }
-    // ...
-}
-```
 ## Migrations
 
-Within the `db` package, Leapkit offers tools for database migration operations.
+LeapKit tracks applied SQL migrations in a `schema_migrations` table and runs `.sql` files in timestamp order.
 
-### Creating migrations
+### Generating Migrations
 
-To create a new migration you will need to use our `db` tool, [Read more](#).
+Create timestamped SQL migration files with the [`db` CLI tool](/tools/database.html):
 
+```sh
+go tool db generate_migration create_users_table
+```
 
-### Running Migrations
+### Running Embedded Migrations (`db.RunMigrations`)
 
-To run your database migrations, this package provides two functions: `RunMigrationsDir` and `RunMigrations`.
-
-#### `RunMigrationsDir`
+Embed your migrations folder into the binary so production deploys run migrations without needing external files on disk:
 
 ```go
-err := db.RunMigrationsDir(migrationsPath string, db *sql.DB)
+// internal/migrations/migrations.go
+package migrations
+
+import "embed"
+
+//go:embed *.sql
+var All embed.FS
+```
+
+```go
+// cmd/migrate/migrate.go
+conn, err := internal.DBFn()
 if err != nil {
-    // handle the error
+	log.Fatal(err)
+}
+
+if err := db.RunMigrations(migrations.All, conn); err != nil {
+	log.Fatal(err)
 }
 ```
 
-This function receives the path to the directory where migration files are stored and the `*sql.DB` connection.
+### Running Migrations from Disk (`db.RunMigrationsDir`)
 
-#### `RunMigrations`
+You can also run migrations directly from a directory path:
 
 ```go
-err := db.RunMigrations(migrationsFS embed.FS, db *sql.DB)
-if err != nil {
-    // handle the error
+if err := db.RunMigrationsDir("internal/migrations", conn); err != nil {
+	log.Fatal(err)
 }
 ```
-
-This function received the `embed.FS` instance that contains the migration files and the `*sql.DB` connection.
