@@ -16,18 +16,12 @@ theme:
   color: "#0B4A6F"
 
 github: "https://github.com/leapkit"
-external_links:
-  - text: "Documentation"
-    link: "/"
 
 # QuickLinks go on top of the left navigation bar and
 
 # show on the quick search modal by default.
 
 quick_links:
-- text: "Documentation"
-  link: "/"
-  icon: "menu_book"
 - text: "Releases"
   link: "/releases.html"
   icon: "new_releases"
