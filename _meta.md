@@ -6,7 +6,7 @@ ogimage: "https://leapkit.dev/assets/og.png"
 
 # Index defines where the pages in the root will be positioned.
 index: -1
-favicon: "/assets/favicon.png"
+favicon: "/assets/favicon.png?v=2"
 logo:
   src: "/assets/logo.svg"
   dark_src: "/assets/logo-dark.svg"
