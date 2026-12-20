@@ -124,3 +124,21 @@ if err := db.RunMigrationsDir("internal/migrations", conn); err != nil {
 	log.Fatal(err)
 }
 ```
+
+### Transactions & `-- no-transaction`
+
+By default, each migration file and its `schema_migrations` record run inside a single database transaction. If a statement fails or the process stops mid-migration, the database rolls back the entire file cleanly instead of leaving partial schema changes unrecorded.
+
+For migrations containing statements that cannot run inside a transaction — such as `PRAGMA journal_mode = WAL` or `PRAGMA foreign_keys = OFF` in SQLite, or `CREATE INDEX CONCURRENTLY` in PostgreSQL — add a leading `-- no-transaction` comment line before the first SQL statement:
+
+```sql
+-- no-transaction
+PRAGMA journal_mode = WAL;
+
+CREATE TABLE IF NOT EXISTS users (
+	id TEXT PRIMARY KEY,
+	email TEXT NOT NULL
+);
+```
+
+The directive is case-insensitive (`-- no-transaction` or `--no-transaction`) and may appear after blank lines or other leading `--` line comments, but must appear before any SQL statement or block comment (`/* ... */`).

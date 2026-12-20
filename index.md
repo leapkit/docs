@@ -5,6 +5,8 @@ index: 1
 
 Welcome to **LeapKit** — a lightweight, modular Go web toolkit built directly on top of Go's standard library (`net/http`, `database/sql`, `io/fs`).
 
+> **Pre-1.0 (`v0.x`):** LeapKit is under active development. APIs, defaults, and behavior **will change** across `v0.x` releases—there are no stability or backwards-compatibility guarantees until `v1.0`.
+
 LeapKit is designed for developers who want to ship real web applications in Go without fighting heavy frameworks or complex frontend build pipelines. Every package can be adopted on its own or combined into a cohesive full-stack setup.
 
 ## Why LeapKit?
