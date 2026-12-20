@@ -65,7 +65,7 @@ go tool db generate_migration create_users_table --migration.folder=custom/path/
 
 ### Running Migrations
 
-Applies all pending `.sql` migrations in `internal/migrations` (or a custom directory via `--migration.folder`). Each migration runs inside a transaction by default; add a leading `-- no-transaction` comment line to opt out for statements that cannot run inside a transaction (see [Database](/core/database.html)).
+Applies all pending `.sql` migrations in `internal/migrations` (or a custom directory via `--migration.folder`). Starting in `go.leapkit.dev/core` `v0.5.2`, each migration runs inside a transaction by default; add a leading `-- no-transaction` comment line to opt out for statements that cannot run inside a transaction (see [Database](/core/database.html)).
 
 ```sh
 go tool db migrate
