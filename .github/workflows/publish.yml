@@ -41,7 +41,7 @@ jobs:
       - name: Generate releases page
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 scripts/generate_releases.py
+        run: go run scripts/generate_releases.go
       - run: ./doco --folder="." build
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
