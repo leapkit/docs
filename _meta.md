@@ -28,6 +28,9 @@ quick_links:
 - text: "Documentation"
   link: "/"
   icon: "menu_book"
+- text: "Releases"
+  link: "/releases.html"
+  icon: "new_releases"
 - text: "Core"
   link: "https://github.com/leapkit/core"
   icon: "developer_guide"
@@ -45,5 +48,5 @@ quick_links:
 copy: "© $YEAR LeapKit"
 
 # Files to ignore in the site
-ignore: ["README.md", "LICENSE.md"]
+ignore: ["README.md", "LICENSE.md", "scripts"]
 ---
