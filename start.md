@@ -29,7 +29,8 @@ A freshly generated LeapKit project looks like this:
 │       └── migrate.go         # Standalone migration runner for deploys
 ├── internal/
 │   ├── home/
-│   │   └── index.go           # Home page handler (Gomponents)
+│   │   ├── index.go           # HTTP handler
+│   │   └── index_el.go        # Gomponents view elements
 │   ├── migrations/
 │   │   ├── 0_migrations.sql
 │   │   ├── 20241113163842_add_pragmas.sql
@@ -39,7 +40,7 @@ A freshly generated LeapKit project looks like this:
 │   │   │   ├── application.js
 │   │   │   ├── assets.go      # Embedded static assets
 │   │   │   └── tailwind.css
-│   │   └── layout.go          # Default HTML layout (Gomponents)
+│   │   └── layout_el.go       # Default HTML layout (Gomponents)
 │   └── app.go                 # Server, middleware, and route wiring
 ├── .dockerignore
 ├── .env                       # Local development environment variables
