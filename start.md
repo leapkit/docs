@@ -24,13 +24,12 @@ A freshly generated LeapKit project looks like this:
 ├── bin/
 ├── cmd/
 │   ├── app/
-│   │   └── main.go            # App entrypoint (env.Load + graceful ListenAndServe)
+│   │   └── main.go            # App entrypoint (JSON slog, env.Load, graceful ListenAndServe)
 │   └── migrate/
 │       └── migrate.go         # Standalone migration runner for deploys
 ├── internal/
 │   ├── home/
-│   │   ├── index.go           # HTTP handler
-│   │   └── index.html         # Plush HTML template
+│   │   └── index.go           # Home page handler (Gomponents)
 │   ├── migrations/
 │   │   ├── 0_migrations.sql
 │   │   ├── 20241113163842_add_pragmas.sql
@@ -40,7 +39,7 @@ A freshly generated LeapKit project looks like this:
 │   │   │   ├── application.js
 │   │   │   ├── assets.go      # Embedded static assets
 │   │   │   └── tailwind.css
-│   │   └── layout.html        # Default HTML layout
+│   │   └── layout.go          # Default HTML layout (Gomponents)
 │   └── app.go                 # Server, middleware, and route wiring
 ├── .dockerignore
 ├── .env                       # Local development environment variables
@@ -76,10 +75,12 @@ Your app is now running at [http://localhost:3000](http://localhost:3000).
 
 ## How Entrypoints Work
 
-`cmd/app/main.go` explicitly loads `.env` (without overwriting real environment variables) and listens with graceful shutdown on `SIGINT`/`SIGTERM`:
+`cmd/app/main.go` configures structured JSON logging (`go tool dev` pretty-prints those JSON lines in development), explicitly loads `.env` (without overwriting real environment variables), and listens with graceful shutdown on `SIGINT`/`SIGTERM`:
 
 ```go
 func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+
 	if err := env.Load(); err != nil {
 		slog.Error("loading .env file", "error", err)
 	}

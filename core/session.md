@@ -74,13 +74,15 @@ msg := session.Flash(r, "success")
 msgs := session.Flashes(r, "error")
 ```
 
-In Plush templates, `WithSession` also registers a nil-safe `flash(key)` helper automatically:
+In Gomponents views, call `session.Flash(r, "success")` directly:
 
-```html
-<% if (flash("success") != "") { %>
-	<div class="alert"><%= flash("success") %></div>
-<% } %>
+```go
+if msg := session.Flash(r, "success"); msg != "" {
+	// h.Div(h.Class("alert"), g.Text(msg))
+}
 ```
+
+`WithSession` also registers a nil-safe `flash(key)` helper in the request valuer for file-based template engines.
 
 ## Sliding Inactivity Timeout
 

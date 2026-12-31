@@ -34,16 +34,17 @@ r := server.New(
 `server.WithAssets` automatically:
 
 1. Mounts `manager.Handler()` at `/public/` (with gzip compression and immutable production caching).
-2. Exposes `assetManager`, `assetPath`, and `importMap` in the request valuer for Plush templates.
+2. Attaches the asset `Manager` to the request context (for `assets.Path`, `assets.PathFor`, and `assets.ImportMap`) and exposes `assetManager`, `assetPath`, and `importMap` in the request valuer.
 
-## Using Helpers in Templates
+## Using Helpers in Views
 
-```html
-<link rel="stylesheet" href="<%= assetPath(`application.css`) %>">
-<%= importMap() %>
+With Gomponents (or any Go handler), read fingerprinted paths and import maps directly from `r.Context()`:
+
+```go
+h.Link(h.Rel("stylesheet"), h.Href(assets.Path(r.Context(), "application.css")))
 ```
 
-Outputs fingerprinted URLs and a `<script type="importmap">` block:
+Or render the import map with `assets.ImportMap(r.Context())`, which outputs:
 
 ```html
 <link rel="stylesheet" href="/public/application-e1faffb3e614e6c2fba74296962386b7.css">

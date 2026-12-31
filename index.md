@@ -35,7 +35,7 @@ LeapKit is organized into three repositories:
 - [**Assets**](/core/assets.html) — Concurrency-safe fingerprinting, import maps, pooled gzip compression, and immutable production caching via `Manager.Handler`.
 - [**Forms & Validation**](/core/forms.html) — Struct decoding (including nested structs, slices, and HTML checkboxes), opt-in UUID/date/comma-int decoders, and composable field/file validators.
 - [**Database**](/core/database.html) — SQLite3 and PostgreSQL connection helpers (`db.ConnectionFn`, `db.Params`), database creation/dropping, and embedded SQL migrations.
-- [**Rendering**](/core/rendering.html) — Plush HTML templates with layouts, partials, helpers, and live disk reloading in development via `render.TemplateFS`.
+- [**Rendering**](/core/rendering.html) — Template-engine-agnostic buffered HTML rendering (`render.OK`, `render.HTML`, `render.Node`) for Gomponents, `html/template`, or `templ`, plus `render.TemplateFS` for live disk reloading.
 - [**Environment Variables**](/core/environment.html) — Explicit `env.Load` without `init()` side effects.
 
 Ready to build? Head over to [**Getting Started**](/start.html) to scaffold your first app in under a minute.

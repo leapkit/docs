@@ -30,9 +30,20 @@ go tool dev
 ```
 
 ```text
-2026-01-02 03:04:05 app | server started addr=0.0.0.0:3000
+2026-01-02 03:04:05 app | INFO  server started addr=0.0.0.0:3000
+2026-01-02 03:04:05 app | INFO  GET / 200 1.42ms
 2026-01-02 03:04:05 css | watching internal/system/assets/tailwind.css
 ```
+
+## Structured JSON Log Formatting
+
+`go tool dev` automatically detects `log/slog` JSON lines emitted by your app and formats them for readable terminal output:
+
+- Colored log levels (`DEBUG`, `INFO`, `WARN`, `ERROR`)
+- Compact HTTP request lines (`GET /users 200 1.42ms`) with status-code coloring
+- Sorted `key=value` attributes without repeating the timestamp prefix
+
+Plain text output, compiler errors, stack traces, and non-`slog` JSON lines pass through unchanged. This lets your app emit consistent JSON logs in both development and production without environment-specific logger branches.
 
 ## Live Reloading
 
