@@ -29,18 +29,20 @@ A freshly generated LeapKit project looks like this:
 │       └── migrate.go         # Standalone migration runner for deploys
 ├── internal/
 │   ├── home/
-│   │   └── index.go           # Home page handler (Gomponents)
+│   │   ├── index.go           # HTTP handler
+│   │   └── index_el.go        # Gomponents view elements
 │   ├── migrations/
 │   │   ├── 0_migrations.sql
 │   │   ├── 20241113163842_add_pragmas.sql
 │   │   └── migrations.go      # Embedded SQL migrations
 │   ├── system/
 │   │   ├── assets/
+│   │   │   ├── application.css
 │   │   │   ├── application.js
-│   │   │   ├── assets.go      # Embedded static assets
-│   │   │   └── tailwind.css
-│   │   └── layout.go          # Default HTML layout (Gomponents)
-│   └── app.go                 # Server, middleware, and route wiring
+│   │   │   └── assets.go      # Embedded static assets
+│   │   └── layout_el.go       # Default HTML layout (Gomponents)
+│   ├── app.go                 # Server, middleware, and route wiring
+│   └── app_test.go            # Starter HTTP handler & asset test
 ├── .dockerignore
 ├── .env                       # Local development environment variables
 ├── .gitignore
@@ -53,10 +55,10 @@ A freshly generated LeapKit project looks like this:
 
 ## Install Dependencies & Run Locally
 
-Download Go modules and the Tailwind CSS binary:
+Download Go modules:
 
 ```sh
-go mod download && go tool tailo download
+go mod download
 ```
 
 Run database migrations:
@@ -65,7 +67,7 @@ Run database migrations:
 go tool db migrate
 ```
 
-Start the development server (with live reload and Tailwind watching via `Procfile`):
+Start the development server (with live reload via `Procfile`):
 
 ```sh
 go tool dev
@@ -93,13 +95,14 @@ func main() {
 
 	if err := app.ListenAndServe(ctx); err != nil {
 		slog.Error("server stopped", "error", err)
+		os.Exit(1)
 	}
 }
 ```
 
 ## Deploying with Docker
 
-The template includes a multi-stage `Dockerfile` based on `golang:1.27-trixie` and `debian:trixie-slim` that compiles Tailwind CSS, builds both `app` and `migrate` binaries, and runs `migrate && exec app` on startup:
+The template includes a multi-stage `Dockerfile` based on `golang:1.27-trixie` and `debian:trixie-slim` that builds both `app` and `migrate` binaries and runs `migrate && exec app` on startup:
 
 ```sh
 docker build -t myapp .

@@ -25,7 +25,7 @@ LeapKit is organized into three repositories:
 | :--- | :--- |
 | [**leapkit/core**](https://github.com/leapkit/core) | Core Go packages (`server`, `server/session`, `assets`, `db`, `render`, `form`, `form/validate`, `env`) |
 | [**leapkit/tools**](https://github.com/leapkit/tools) | Developer CLI tools (`dev`, `db`, `importmap`) invoked via Go 1.24+ `go tool` |
-| [**leapkit/template**](https://github.com/leapkit/template) | Starter project template with routing, SQLite, migrations, Tailwind CSS, and a Debian `Dockerfile` |
+| [**leapkit/template**](https://github.com/leapkit/template) | Starter project template with routing, Gomponents, SQLite, migrations, plain CSS, and a Debian `Dockerfile` |
 
 ## What's Inside Core?
 

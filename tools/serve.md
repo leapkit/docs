@@ -20,7 +20,6 @@ Define the processes you want to run locally in a `Procfile` at the root of your
 ```yaml
 # Procfile
 app: go run ./cmd/app
-css: go tool tailo --watch --i internal/system/assets/tailwind.css -o internal/system/assets/application.css
 ```
 
 Start all processes with:
@@ -32,7 +31,6 @@ go tool dev
 ```text
 2026-01-02 03:04:05 app | INFO  server started addr=0.0.0.0:3000
 2026-01-02 03:04:05 app | INFO  GET / 200 1.42ms
-2026-01-02 03:04:05 css | watching internal/system/assets/tailwind.css
 ```
 
 ## Structured JSON Log Formatting

@@ -11,7 +11,7 @@ It works out of the box with [Gomponents](https://www.gomponents.com/) (used in 
 
 Any `gomponents.Node` implements `render.Node` directly (`Render(io.Writer) error`), so you can pass components straight to `render.OK` or `render.HTML`.
 
-Define a shared layout in `internal/system/layout.go`:
+Define a shared layout in `internal/system/layout_el.go` (using the `*_el.go` suffix for HTML-generating view files):
 
 ```go
 package system
@@ -41,16 +41,28 @@ func Layout(r *http.Request, children ...g.Node) g.Node {
 }
 ```
 
-Render pages from HTTP handlers with `render.OK(w, node)` (HTTP 200) or `render.HTML(w, status, node)`:
+Keep your HTML elements in `internal/home/index_el.go` and render them from `internal/home/index.go` with `render.OK(w, node)` (HTTP 200) or `render.HTML(w, status, node)`:
 
 ```go
+// internal/home/index_el.go
+package home
+
+import (
+	g "maragu.dev/gomponents"
+	h "maragu.dev/gomponents/html"
+)
+
+func indexPage() g.Node {
+	return h.H1(g.Text("Welcome to LeapKit"))
+}
+```
+
+```go
+// internal/home/index.go
 package home
 
 import (
 	"net/http"
-
-	g "maragu.dev/gomponents"
-	h "maragu.dev/gomponents/html"
 
 	"go.leapkit.dev/core/render"
 	"go.leapkit.dev/core/server"
@@ -58,11 +70,7 @@ import (
 )
 
 func Index(w http.ResponseWriter, r *http.Request) {
-	page := system.Layout(r,
-		h.H1(g.Text("Welcome to LeapKit")),
-	)
-
-	if err := render.OK(w, page); err != nil {
+	if err := render.OK(w, system.Layout(r, indexPage())); err != nil {
 		server.Errorf(w, http.StatusInternalServerError, "rendering page: %v", err)
 	}
 }
