@@ -54,7 +54,7 @@ go tool db reset
 
 ### Generating a Migration
 
-Creates a new timestamped `.sql` migration file in `internal/migrations` (or a custom directory via `--migration.folder`):
+Creates a new timestamped `.sql` migration file in `internal/system/migrations` (falling back to `internal/migrations` if present, or a custom directory via `--migration.folder`):
 
 ```sh
 go tool db generate_migration create_users_table
@@ -65,7 +65,7 @@ go tool db generate_migration create_users_table --migration.folder=custom/path/
 
 ### Running Migrations
 
-Applies all pending `.sql` migrations in `internal/migrations` (or a custom directory via `--migration.folder`). Each migration runs inside a transaction by default; add a leading `-- no-transaction` comment line to opt out for statements that cannot run inside a transaction (see [Database](/core/database.html)).
+Applies all pending `.sql` migrations in `internal/system/migrations` (falling back to `internal/migrations` if present, or a custom directory via `--migration.folder`). Each migration runs inside a transaction by default; add a leading `-- no-transaction` comment line to opt out for statements that cannot run inside a transaction (see [Database](/core/database.html)).
 
 ```sh
 go tool db migrate
