@@ -36,8 +36,7 @@ A freshly generated LeapKit project looks like this:
 │   │   │   ├── application.css
 │   │   │   └── application.js
 │   │   ├── migrations/
-│   │   │   ├── 0_migrations.sql
-│   │   │   └── 20241113163842_add_pragmas.sql
+│   │   │   └── 00000000000000_create_schema_migrations.sql
 │   │   ├── assets.go          # Embedded static assets
 │   │   ├── layout_el.go       # Default HTML layout (Gomponents)
 │   │   └── migrations.go      # Embedded SQL migrations
