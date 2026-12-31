@@ -38,8 +38,8 @@ A freshly generated LeapKit project looks like this:
 │   ├── system/
 │   │   ├── assets/
 │   │   │   ├── application.css
-│   │   │   ├── application.js
-│   │   │   └── assets.go      # Embedded static assets
+│   │   │   └── application.js
+│   │   ├── assets.go          # Embedded static assets
 │   │   └── layout_el.go       # Default HTML layout (Gomponents)
 │   ├── app.go                 # Server, middleware, and route wiring
 │   └── app_test.go            # Starter HTTP handler & asset test
