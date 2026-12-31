@@ -94,13 +94,18 @@ go tool db generate_migration create_users_table
 Embed your migrations folder into the binary so production deploys run migrations without needing external files on disk:
 
 ```go
-// internal/migrations/migrations.go
-package migrations
+// internal/system/migrations.go
+package system
 
-import "embed"
+import (
+	"embed"
+	"io/fs"
+)
 
-//go:embed *.sql
-var All embed.FS
+//go:embed migrations/*.sql
+var rawMigrations embed.FS
+
+var Migrations, _ = fs.Sub(rawMigrations, "migrations")
 ```
 
 ```go
@@ -110,7 +115,7 @@ if err != nil {
 	log.Fatal(err)
 }
 
-if err := db.RunMigrations(migrations.All, conn); err != nil {
+if err := db.RunMigrations(system.Migrations, conn); err != nil {
 	log.Fatal(err)
 }
 ```
@@ -120,7 +125,7 @@ if err := db.RunMigrations(migrations.All, conn); err != nil {
 You can also run migrations directly from a directory path:
 
 ```go
-if err := db.RunMigrationsDir("internal/migrations", conn); err != nil {
+if err := db.RunMigrationsDir("internal/system/migrations", conn); err != nil {
 	log.Fatal(err)
 }
 ```

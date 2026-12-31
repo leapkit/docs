@@ -31,16 +31,16 @@ A freshly generated LeapKit project looks like this:
 │   ├── home/
 │   │   ├── index.go           # HTTP handler
 │   │   └── index_el.go        # Gomponents view elements
-│   ├── migrations/
-│   │   ├── 0_migrations.sql
-│   │   ├── 20241113163842_add_pragmas.sql
-│   │   └── migrations.go      # Embedded SQL migrations
 │   ├── system/
 │   │   ├── assets/
 │   │   │   ├── application.css
 │   │   │   └── application.js
+│   │   ├── migrations/
+│   │   │   ├── 0_migrations.sql
+│   │   │   └── 20241113163842_add_pragmas.sql
 │   │   ├── assets.go          # Embedded static assets
-│   │   └── layout_el.go       # Default HTML layout (Gomponents)
+│   │   ├── layout_el.go       # Default HTML layout (Gomponents)
+│   │   └── migrations.go      # Embedded SQL migrations
 │   ├── app.go                 # Server, middleware, and route wiring
 │   └── app_test.go            # Starter HTTP handler & asset test
 ├── .dockerignore
