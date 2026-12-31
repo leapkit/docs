@@ -58,7 +58,7 @@ Pass functional options to `server.New(...)` to configure your server:
 
 ## Starting & Shutting Down the Server
 
-Instead of manually constructing `&http.Server{}`, call `ListenAndServe(ctx)` on the server returned by `server.New(...)`:
+`server.New(...)` returns a concrete `*server.Server` (so application packages like `internal.New()` can return `*server.Server` directly without defining a wrapper interface). Instead of manually constructing `&http.Server{}`, call `ListenAndServe(ctx)` on it:
 
 - Applies safe defaults (`ReadHeaderTimeout: 10s`, `ReadTimeout: 30s`, `WriteTimeout: 30s`, `IdleTimeout: 120s`).
 - Performs a graceful shutdown when `ctx` is cancelled and returns `nil` on clean shutdown.
