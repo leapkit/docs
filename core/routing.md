@@ -52,6 +52,7 @@ Pass functional options to `server.New(...)` to configure your server:
 | `WithServices(svcs)` | — | Attaches a shared `*server.Services` container to every request |
 | `WithErrorMessage(status, msg)` | Built-in 404/500 pages | Customizes static error responses ([Errors](/core/errors.html)) |
 | `WithErrorHandler(fn)` | Default logger + writer | Custom request-aware error handler ([Errors](/core/errors.html)) |
+| `WithLogger(l)` | `slog.Default()` | Custom `*slog.Logger` used by request logging, panic recovery, and `server.Error` |
 | `WithTimeouts(read, write, idle)` | `30s`, `30s`, `120s` | Configures `http.Server` timeouts (pass `0` to disable a specific timeout, e.g. for SSE/WebSockets) |
 | `WithShutdownTimeout(d)` | `10s` | Maximum time `ListenAndServe` waits for active requests to drain on shutdown |
 
@@ -113,7 +114,7 @@ r.Group("/spaces/{space_id}", func(r server.Router) {
 
 - **Valuer**: Attaches the request valuer (`request`, `currentURL`) used by templates and helpers.
 - **RequestID**: Adds a unique `requestID` to the request context.
-- **Logger**: Logs method, status, URL, and duration using `slog` (JSON format when `GO_ENV=production`).
+- **Logger**: Logs method, status, URL, and duration using `WithLogger` or `slog.Default()`. Configure `slog.SetDefault(...)` in `main.go` (e.g. `slog.NewJSONHandler(os.Stdout, nil)`) so request, panic, `server.Error`, and application logs all share one format.
 - **Recoverer**: Catches panics and responds with `500 Internal Server Error` (including stack trace in `development`).
 
 ### `Folder`
