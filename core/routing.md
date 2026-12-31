@@ -186,7 +186,7 @@ func ListUsers(w http.ResponseWriter, r *http.Request) {
 
 ## The Request Valuer
 
-LeapKit attaches a `valuer` to every request context so middleware and components (like the Plush renderer) can share template values. By default it contains:
+LeapKit attaches a `valuer` to every request context so middleware and components (like template engines) can share request-scoped values. By default it contains:
 
 - `request`: the current `*http.Request`
 - `currentURL`: `r.URL.String()`

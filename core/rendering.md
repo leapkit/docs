@@ -3,37 +3,100 @@ title: Rendering
 index: 7
 ---
 
-LeapKit's `render` package renders HTML templates using the [Plush](https://github.com/gobuffalo/plush) templating engine, with support for layouts, partials, custom helpers, and automatic live reloading from disk during development.
+LeapKit's `render` package provides lightweight, template-engine-agnostic HTTP rendering primitives (`render.Node`, `render.NodeFunc`, `render.HTML`, `render.OK`) along with `render.TemplateFS` for file-based templates.
 
-## Setup
+It works out of the box with [Gomponents](https://www.gomponents.com/) (used in `leapkit/template`), `html/template`, `templ`, or any other rendering library.
 
-Register `render.Middleware` on your router so every request receives a render page in its context:
+## Rendering with Gomponents
+
+Any `gomponents.Node` implements `render.Node` directly (`Render(io.Writer) error`), so you can pass components straight to `render.OK` or `render.HTML`.
+
+Define a shared layout in `internal/system/layout.go`:
 
 ```go
-package internal
+package system
 
 import (
-	"embed"
+	"net/http"
+
+	g "maragu.dev/gomponents"
+	c "maragu.dev/gomponents/components"
+	h "maragu.dev/gomponents/html"
+
+	"go.leapkit.dev/core/assets"
+)
+
+func Layout(r *http.Request, children ...g.Node) g.Node {
+	return c.HTML5(c.HTML5Props{
+		Title:    "LeapKit",
+		Language: "en",
+		Head: []g.Node{
+			h.Link(h.Rel("stylesheet"), h.Href(assets.Path(r.Context(), "application.css"))),
+			h.Script(h.Src("https://unpkg.com/htmx.org@2.0.0")),
+		},
+		Body: []g.Node{
+			h.Main(g.Group(children)),
+		},
+	})
+}
+```
+
+Render pages from HTTP handlers with `render.OK(w, node)` (HTTP 200) or `render.HTML(w, status, node)`:
+
+```go
+package home
+
+import (
+	"net/http"
+
+	g "maragu.dev/gomponents"
+	h "maragu.dev/gomponents/html"
 
 	"go.leapkit.dev/core/render"
 	"go.leapkit.dev/core/server"
+	"go.leapkit.dev/template/internal/system"
 )
 
+func Index(w http.ResponseWriter, r *http.Request) {
+	page := system.Layout(r,
+		h.H1(g.Text("Welcome to LeapKit")),
+	)
+
+	if err := render.OK(w, page); err != nil {
+		server.Errorf(w, http.StatusInternalServerError, "rendering page: %v", err)
+	}
+}
+```
+
+For HTMX partial responses, pass a fragment node directly to `render.OK(w, fragment)` without wrapping it in `system.Layout`.
+
+### Buffered Writes
+
+`render.HTML` buffers the rendered output before writing headers or status codes to `w`. If rendering returns an error, no partial HTML or `Content-Type` header is sent to the client.
+
+## Using File-Based Templates (`html/template`, etc.)
+
+If you prefer file-based templates, combine `render.TemplateFS` with `render.NodeFunc`:
+
+```go
 //go:embed **/*.html
 var tmpls embed.FS
 
-func New() App {
-	r := server.New()
+var templateFS = render.TemplateFS(tmpls, "internal")
 
-	r.Use(render.Middleware(
-		render.TemplateFS(tmpls, "internal"),
-		render.WithDefaultLayout("system/layout.html"),
-		render.WithHelpers(map[string]any{
-			"appName": func() string { return "My App" },
-		}),
-	))
+func Index(w http.ResponseWriter, r *http.Request) {
+	tmpl, err := template.ParseFS(templateFS, "home/index.html")
+	if err != nil {
+		server.Errorf(w, http.StatusInternalServerError, "parsing template: %v", err)
+		return
+	}
 
-	// ...
+	err = render.OK(w, render.NodeFunc(func(out io.Writer) error {
+		return tmpl.Execute(out, server.Valuer(r.Context()).Values())
+	}))
+	if err != nil {
+		server.Errorf(w, http.StatusInternalServerError, "rendering page: %v", err)
+	}
 }
 ```
 
@@ -43,60 +106,3 @@ func New() App {
 
 - When `GO_ENV` is `"development"` (or unset), templates are read directly from `dir` on disk so edits appear immediately on refresh without rebuilding.
 - In `"production"` (or any other environment), templates are served from `embeddedFS` inside the compiled binary.
-
-### Options
-
-- **`render.WithDefaultLayout(path)`**: Sets the base layout template used by `rw.Render(...)`.
-- **`render.WithHelpers(map[string]any)`**: Registers global helper functions or values available to all templates.
-
-> **Note:** `render.InCtx` is an alias for `render.Middleware`.
-
-## Rendering Templates in Handlers
-
-Retrieve the page renderer from the request context with `render.FromCtx(r.Context())`, attach template variables with `rw.Set(key, value)`, and render:
-
-```go
-func Index(w http.ResponseWriter, r *http.Request) {
-	rw := render.FromCtx(r.Context())
-	rw.Set("users", []string{"Alice", "Bob"})
-
-	if err := rw.Render("users/index.html"); err != nil {
-		server.Errorf(w, http.StatusInternalServerError, "rendering page: %v", err)
-	}
-}
-```
-
-### Render Methods
-
-Assuming a default layout (`system/layout.html`) that outputs `<%= yield %>`:
-
-- **`rw.Render("users/index.html")`** — renders the template wrapped in the default layout.
-- **`rw.RenderWithLayout("users/index.html", "system/minimal.html")`** — renders the template wrapped in a specific layout.
-- **`rw.RenderClean("users/row.html")`** — renders the template with **no layout** (ideal for HTMX partial responses).
-
-### Example Templates
-
-```html
-<!-- internal/system/layout.html -->
-<!DOCTYPE html>
-<html>
-<head>
-	<link rel="stylesheet" href="<%= assetPath(`application.css`) %>">
-	<%= importMap() %>
-</head>
-<body>
-	<%= yield %>
-</body>
-</html>
-```
-
-```html
-<!-- internal/users/index.html -->
-<ul>
-	<%= for (user) in users { %>
-		<li><%= user %></li>
-	<% } %>
-</ul>
-```
-
-Values set in LeapKit's request valuer (such as `request`, `currentURL`, `assetPath`, `importMap`, `flash`, and `session`) are automatically available inside your Plush templates.
