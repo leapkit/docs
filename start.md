@@ -7,14 +7,14 @@ The only requirement to start using LeapKit is **Go 1.27 or higher**. You can do
 
 ## Create a New Project
 
-Generate a new LeapKit application using `gonew` and the official template:
+Generate a new LeapKit application using the official scaffolder:
 
 ```sh
-go run golang.org/x/tools/cmd/gonew@latest go.leapkit.dev/template@latest myapp
+go run go.leapkit.dev/new@latest myapp
 cd myapp
 ```
 
-This creates a ready-to-run Go web application in `./myapp`.
+This creates a ready-to-run Go web application in `./myapp`, downloads Go dependencies, and runs initial database migrations. You can also pass a full Go module path (e.g. `github.com/acme/myapp`), omit arguments for interactive prompts, or pass `-skip-setup` to skip the automatic setup steps.
 
 ## Project Structure
 
@@ -52,19 +52,7 @@ A freshly generated LeapKit project looks like this:
 └── README.md
 ```
 
-## Install Dependencies & Run Locally
-
-Download Go modules:
-
-```sh
-go mod download
-```
-
-Run database migrations:
-
-```sh
-go tool db migrate
-```
+## Run Locally
 
 Start the development server (with live reload via `Procfile`):
 

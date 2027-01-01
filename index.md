@@ -19,13 +19,14 @@ LeapKit is designed for developers who want to ship real web applications in Go 
 
 ## Ecosystem
 
-LeapKit is organized into three repositories:
+LeapKit is organized into four repositories:
 
 | Repository | Description |
 | :--- | :--- |
 | [**leapkit/core**](https://github.com/leapkit/core) | Core Go packages (`server`, `server/session`, `assets`, `db`, `render`, `form`, `form/validate`, `env`) |
 | [**leapkit/tools**](https://github.com/leapkit/tools) | Developer CLI tools (`dev`, `db`, `importmap`) invoked via Go 1.24+ `go tool` |
 | [**leapkit/template**](https://github.com/leapkit/template) | Starter project template with routing, Gomponents, SQLite, migrations, plain CSS, and a Debian `Dockerfile` |
+| [**leapkit/new**](https://github.com/leapkit/new) | Zero-install project scaffolder (`go run go.leapkit.dev/new@latest`) |
 
 ## What's Inside Core?
 
