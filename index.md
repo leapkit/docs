@@ -1,5 +1,5 @@
 ---
-title: "LeapKit 🚀🎒"
+title: LeapKit
 index: 1
 ---
 
